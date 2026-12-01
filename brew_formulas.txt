@@ -80,7 +80,6 @@ istioctl
 jasper
 jbig2dec
 jemalloc
-jenv
 jpeg
 jpeg-turbo
 jpeg-xl

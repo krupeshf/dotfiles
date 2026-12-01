@@ -508,8 +508,6 @@ if [ -f '/Users/krupesh.faldu/google-cloud-sdk/completion.zsh.inc' ]; then . '/U
 # Enable ZSH auto-complete
 autoload -U +X compinit; compinit
 
-# Initialize jenv
-eval "$(jenv init -)"
 
 # Add MySQL to Path
 export PATH="$PATH:/opt/homebrew/opt/mysql-client/bin"
@@ -523,3 +521,33 @@ eval $(minikube -p minikube docker-env)
 # Use GKE specific kubernetes provider
 # https://cloud.google.com/blog/products/containers-kubernetes/kubectl-auth-changes-in-gke
 export USE_GKE_GCLOUD_AUTH_PLUGIN="True"
+
+# Initialize SDKMAN after the other PATH settings.
+export SDKMAN_DIR="$HOME/.sdkman"
+if [[ -s "$SDKMAN_DIR/bin/sdkman-init.sh" ]]; then
+  source "$SDKMAN_DIR/bin/sdkman-init.sh"
+
+  # SDKMAN checks the current directory on entry. Also honor a checkout's
+  # nearest .sdkmanrc when opening a terminal directly in a subdirectory.
+  if (( $+functions[sdkman_auto_env] )); then
+    _sdkman_checkout_subdir() {
+      emulate -L zsh
+      local dir=${PWD:A} original=$PWD OLDPWD=$OLDPWD
+      case $dir in
+        "$HOME/code/shepherd/"*|"$HOME/code/ossp-demo-apps/"*|"$HOME/code/tfadvisor/"*) ;;
+        *) return 0 ;;
+      esac
+      [[ -f .sdkmanrc ]] && return 0
+      while [[ ! -f "$dir/.sdkmanrc" ]]; do
+        [[ -e "$dir/.git" || $dir == / ]] && return 0
+        dir=${dir:h}
+      done
+      [[ -n $SDKMAN_ENV && ${SDKMAN_ENV:A} == $dir ]] && return 0
+      builtin cd -q -- "$dir" || return 1
+      { sdk env } always { builtin cd -q -- "$original" }
+    }
+    autoload -Uz add-zsh-hook
+    add-zsh-hook chpwd _sdkman_checkout_subdir
+    _sdkman_checkout_subdir
+  fi
+fi

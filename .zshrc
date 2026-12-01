@@ -546,8 +546,6 @@ ldap_getmyldapdetails(){
 }
 
 
-# Initialize jenv
-eval "$(jenv init -)"
 
 # Add MySQL to Path
 export PATH="$PATH:/opt/homebrew/opt/mysql-client/bin"
@@ -642,9 +640,6 @@ autoload -Uz +X compinit; compinit
 # auto completion for 1Password
 eval "$(op completion zsh)"; compdef _op op
 
-#THIS MUST BE AT THE END OF THE FILE FOR SDKMAN TO WORK!!!
-export SDKMAN_DIR="$HOME/.sdkman"
-[[ -s "$HOME/.sdkman/bin/sdkman-init.sh" ]] && source "$HOME/.sdkman/bin/sdkman-init.sh"
 
 
 # The next line updates PATH for the Google Cloud SDK.
@@ -683,4 +678,33 @@ export PATH="/Users/kfaldu/.rd/bin:$PATH"
 ### MANAGED BY RANCHER DESKTOP END (DO NOT EDIT)
 export PATH="/opt/homebrew/opt/php@8.2/bin:$PATH"
 export PATH="/opt/homebrew/opt/php@8.2/sbin:$PATH"
-export PATH="/opt/homebrew/opt/openjdk/bin:$PATH"
+
+# Initialize SDKMAN after the other PATH settings.
+export SDKMAN_DIR="$HOME/.sdkman"
+if [[ -s "$SDKMAN_DIR/bin/sdkman-init.sh" ]]; then
+  source "$SDKMAN_DIR/bin/sdkman-init.sh"
+
+  # SDKMAN checks the current directory on entry. Also honor a checkout's
+  # nearest .sdkmanrc when opening a terminal directly in a subdirectory.
+  if (( $+functions[sdkman_auto_env] )); then
+    _sdkman_checkout_subdir() {
+      emulate -L zsh
+      local dir=${PWD:A} original=$PWD OLDPWD=$OLDPWD
+      case $dir in
+        "$HOME/code/shepherd/"*|"$HOME/code/ossp-demo-apps/"*|"$HOME/code/tfadvisor/"*) ;;
+        *) return 0 ;;
+      esac
+      [[ -f .sdkmanrc ]] && return 0
+      while [[ ! -f "$dir/.sdkmanrc" ]]; do
+        [[ -e "$dir/.git" || $dir == / ]] && return 0
+        dir=${dir:h}
+      done
+      [[ -n $SDKMAN_ENV && ${SDKMAN_ENV:A} == $dir ]] && return 0
+      builtin cd -q -- "$dir" || return 1
+      { sdk env } always { builtin cd -q -- "$original" }
+    }
+    autoload -Uz add-zsh-hook
+    add-zsh-hook chpwd _sdkman_checkout_subdir
+    _sdkman_checkout_subdir
+  fi
+fi
